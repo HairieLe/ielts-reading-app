@@ -1,0 +1,1594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Computer-Delivered IELTS Reading Simulator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  </script>
+  <style>
+    /* Authentic Computer-Delivered IELTS Typography & Scrollbars */
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      color: #1a1a1a;
+      background-color: #ffffff;
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* Allow text selection in reading passage & question text */
+    .selectable-text {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    /* Custom Classic Scrollbar matching CDI test */
+    .cdi-scroll::-webkit-scrollbar {
+      width: 12px;
+      height: 12px;
+    }
+    .cdi-scroll::-webkit-scrollbar-track {
+      background: #f1f1f1;
+    }
+    .cdi-scroll::-webkit-scrollbar-thumb {
+      background: #7d7d7d;
+      border: 2px solid #f1f1f1;
+    }
+    .cdi-scroll::-webkit-scrollbar-thumb:hover {
+      background: #555555;
+    }
+
+    /* Highlighted text style */
+    mark.ielts-highlight {
+      background-color: #fff176;
+      color: #000;
+      padding: 1px 0;
+      border-radius: 2px;
+      cursor: pointer;
+      transition: background-color 0.15s;
+    }
+    mark.ielts-highlight:hover {
+      background-color: #ffee58;
+      outline: 1px dashed #b7950b;
+    }
+
+    /* Custom Radio Button matching CDI circle */
+    .cdi-radio {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 17px;
+      height: 17px;
+      border: 1.5px solid #555;
+      border-radius: 50%;
+      outline: none;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      transition: all 0.1s ease-in-out;
+    }
+    .cdi-radio:hover {
+      border-color: #000;
+      background-color: #f5f5f5;
+    }
+    .cdi-radio:checked {
+      border-color: #0066cc;
+      background-color: #fff;
+    }
+    .cdi-radio:checked::after {
+      content: '';
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background-color: #0066cc;
+      display: block;
+    }
+
+    /* Drag and drop slot styling */
+    .dnd-slot {
+      min-width: 165px;
+      height: 32px;
+      border: 1.5px dashed #b8b8b8;
+      border-radius: 3px;
+      background-color: #fafafa;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      padding: 0 12px;
+      vertical-align: middle;
+    }
+    .dnd-slot:hover, .dnd-slot.drag-over {
+      border-color: #0066cc;
+      background-color: #eef6ff;
+    }
+    .dnd-slot.filled {
+      border: 1px solid #999;
+      background-color: #fff;
+      font-weight: 600;
+      color: #111;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+    }
+    .dnd-slot.active-target {
+      border: 1.5px solid #0066cc;
+      box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.2);
+    }
+
+    /* Option pill styling */
+    .option-pill {
+      border: 1px solid #c4c4c4;
+      background-color: #ffffff;
+      border-radius: 3px;
+      padding: 5px 12px;
+      font-size: 13.5px;
+      color: #1a1a1a;
+      cursor: grab;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+      transition: all 0.12s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .option-pill:hover {
+      border-color: #666;
+      background-color: #f9f9f9;
+    }
+    .option-pill.selected-pill {
+      border-color: #0066cc;
+      background-color: #e6f2ff;
+      box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.25);
+      font-weight: 600;
+    }
+    .option-pill:active {
+      cursor: grabbing;
+    }
+
+    /* Bottom nav question indicator */
+    .nav-q-btn {
+      min-width: 28px;
+      height: 28px;
+      padding: 0 5px;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-top: 2px solid #c0c0c0;
+      color: #1a1a1a;
+      background: transparent;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.1s;
+    }
+    .nav-q-btn.answered {
+      border-top: 3px solid #1a1a1a;
+      font-weight: 700;
+    }
+    .nav-q-btn.current {
+      border: 1.5px solid #0066cc;
+      border-radius: 2px;
+      font-weight: 700;
+      background-color: #f0f7ff;
+    }
+    .nav-q-btn.correct-ans {
+      background-color: #dcfce7 !important;
+      border-color: #16a34a !important;
+      color: #14532d !important;
+    }
+    .nav-q-btn.wrong-ans {
+      background-color: #fee2e2 !important;
+      border-color: #dc2626 !important;
+      color: #7f1d1d !important;
+    }
+
+    /* Highlight Floating Tooltip */
+    #highlight-popover {
+      position: fixed;
+      z-index: 9999;
+      background: #222;
+      color: #fff;
+      border-radius: 6px;
+      padding: 4px;
+      display: none;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+      gap: 4px;
+      align-items: center;
+    }
+    #highlight-popover::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      margin-left: -5px;
+      border-width: 5px;
+      border-style: solid;
+      border-color: #222 transparent transparent transparent;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen overflow-hidden bg-white">
+
+  <!-- TOP HEADER BAR (Matches Screenshot Banner) -->
+  <header class="px-3 pt-2.5 pb-1.5 bg-white shrink-0">
+    <div class="w-full bg-[#e9e9e7] border border-[#dcdcd9] rounded-[4px] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <div id="part-title" class="font-bold text-[15px] text-[#111] leading-snug">Part 2</div>
+        <div id="part-instruction" class="text-[13.5px] text-[#222] leading-snug mt-0.5">Read the text and answer questions 14-26</div>
+      </div>
+
+      <!-- Exam Utility Controls -->
+      <div class="flex items-center gap-2.5">
+        <!-- Timer -->
+        <div class="flex items-center gap-1.5 bg-white border border-[#ccc] rounded px-2.5 py-1 text-[13px] font-medium text-[#222]" title="Remaining Time">
+          <svg class="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span id="timer-display" class="font-mono font-semibold">20:00</span>
+          <button id="timer-toggle" class="text-[11px] text-blue-600 hover:underline ml-1" title="Pause/Resume Timer">Pause</button>
+        </div>
+
+        <!-- Clear Highlights -->
+        <button onclick="clearAllHighlights()" class="bg-white hover:bg-gray-100 text-[#333] border border-[#ccc] rounded px-2.5 py-1 text-[12.5px] font-medium transition flex items-center gap-1" title="Clear all yellow highlights">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#fff176] border border-yellow-500 inline-block"></span>
+          Clear Highlights
+        </button>
+
+        <!-- Import PDF Modal Trigger -->
+        <button onclick="openPdfModal()" class="bg-[#1a1a1a] hover:bg-[#333] text-white rounded px-3 py-1.5 text-[12.5px] font-semibold transition flex items-center gap-1.5 shadow-sm">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          Nhập PDF Đề Thi
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN SPLIT-PANE WORKSPACE -->
+  <main id="split-container" class="flex-1 flex overflow-hidden px-3 pb-2 relative">
+    
+    <!-- LEFT PANE: READING PASSAGE -->
+    <section id="left-pane" class="h-full overflow-y-auto cdi-scroll pr-5 pl-2 pt-3 pb-16 selectable-text" style="width: 49%;">
+      <div id="passage-container" class="max-w-none text-[14.5px] leading-[1.68] text-[#1a1a1a]">
+        <!-- Dynamic Passage Content Rendered Here -->
+      </div>
+    </section>
+
+    <!-- CENTER RESIZER HANDLE WITH DOUBLE ARROW BUTTON -->
+    <div id="resizer" class="w-[14px] h-full flex items-center justify-center cursor-col-resize relative shrink-0 group select-none">
+      <div class="w-[1px] h-full bg-[#dcdcdc] group-hover:bg-[#999] transition-colors"></div>
+      <div class="absolute bg-white border border-[#999] group-hover:border-[#333] rounded-[2px] w-[26px] h-[26px] flex items-center justify-center shadow-sm text-[#222] text-[13px] font-bold">
+        ↔
+      </div>
+    </div>
+
+    <!-- RIGHT PANE: QUESTIONS -->
+    <section id="right-pane" class="h-full overflow-y-auto cdi-scroll pl-3 pr-3 pt-2 pb-20 selectable-text" style="width: 51%;">
+      <div id="questions-container" class="space-y-6 text-[14px] text-[#1a1a1a]">
+        <!-- Dynamic Question Groups Rendered Here -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION BAR (Matches Screenshot Footer) -->
+  <footer class="h-[46px] bg-white border-t border-[#dcdcdc] px-4 flex items-center justify-between shrink-0 relative z-20">
+    <!-- Left: Part label + Question Number Tabs -->
+    <div class="flex items-center gap-3 overflow-x-auto py-1">
+      <span id="footer-part-label" class="font-bold text-[14px] text-[#111] whitespace-nowrap">Part 2</span>
+      <div id="question-nav-list" class="flex items-center gap-1.5">
+        <!-- Question buttons 14..26 rendered here -->
+      </div>
+    </div>
+
+    <!-- Right: Prev/Next Arrows & Submit Checkmark -->
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Floating Prev / Next buttons matching screenshot bottom-right -->
+      <div class="flex items-center gap-1.5 mr-2">
+        <button id="btn-prev-q" onclick="navigateQuestion(-1)" class="w-[38px] h-[34px] rounded-[4px] bg-[#9e9e9e] hover:bg-[#828282] text-white flex items-center justify-center transition shadow-sm" title="Previous Question">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
+          </svg>
+        </button>
+        <button id="btn-next-q" onclick="navigateQuestion(1)" class="w-[38px] h-[34px] rounded-[4px] bg-[#111111] hover:bg-[#333333] text-white flex items-center justify-center transition shadow-sm" title="Next Question">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M14 5l7 7m0 0l-7 7m7-7H3"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Bottom-Right Checkmark Submit Button -->
+      <button id="btn-submit-test" onclick="submitTest()" class="h-[46px] w-[52px] -mr-4 bg-[#f2f2f2] hover:bg-[#e2e8f0] border-l border-[#dcdcdc] flex items-center justify-center text-[#111] transition group" title="Nộp bài & Xem kết quả (Submit Test)">
+        <svg class="w-5 h-5 text-[#222] group-hover:text-green-700 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M5 13l4 4L19 7"/>
+        </svg>
+      </button>
+    </div>
+  </footer>
+
+  <!-- FLOATING HIGHLIGHT POPOVER -->
+  <div id="highlight-popover">
+    <button onmousedown="applySmartHighlight(event)" class="px-2.5 py-1 text-[12px] font-medium hover:bg-neutral-700 rounded flex items-center gap-1.5 text-yellow-300">
+      <span class="w-3 h-3 rounded-sm bg-[#fff176] inline-block"></span>
+      Highlight
+    </button>
+    <button onmousedown="removeHighlightAtSelection(event)" class="px-2 py-1 text-[12px] hover:bg-neutral-700 rounded text-gray-200">
+      Clear
+    </button>
+  </div>
+
+  <!-- MODAL: IMPORT PDF & AI EXTRACTION -->
+  <div id="pdf-modal" class="fixed inset-0 bg-black/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-2xl border border-gray-200 w-full max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
+      <!-- Modal Header -->
+      <div class="px-5 py-4 bg-[#f5f5f4] border-b border-gray-200 flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold text-gray-900">Nhập Đề Thi IELTS Reading từ File PDF</h2>
+          <p class="text-xs text-gray-600 mt-0.5">Tải lên file PDF đề thi + đáp án (có thể chọn nhiều file cùng lúc). Hệ thống sẽ tự động phân tách bài đọc, câu hỏi và đáp án.</p>
+        </div>
+        <button onclick="closePdfModal()" class="text-gray-500 hover:text-gray-800 p-1 rounded">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Modal Body -->
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- Dropzone -->
+        <label for="pdf-file-input" id="pdf-dropzone" class="border-2 border-dashed border-gray-300 hover:border-blue-500 bg-gray-50 hover:bg-blue-50/40 rounded-lg p-6 flex flex-col items-center justify-center text-center cursor-pointer transition">
+          <svg class="w-10 h-10 text-gray-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+          </svg>
+          <span class="text-sm font-semibold text-gray-800">Nhấn để chọn file PDF hoặc kéo thả vào đây</span>
+          <span class="text-xs text-gray-500 mt-1">Hỗ trợ tải 1 file (chứa cả đề & đáp án) hoặc nhiều file rời (file đề riêng, file answer key riêng)</span>
+          <input id="pdf-file-input" type="file" accept="application/pdf" multiple class="hidden" onchange="handlePdfFilesSelected(event)" />
+        </label>
+
+        <!-- Selected Files List -->
+        <div id="selected-files-list" class="hidden space-y-1.5">
+          <div class="text-xs font-semibold text-gray-700">File đã chọn:</div>
+          <div id="files-badges" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Status / Progress Box -->
+        <div id="extraction-status" class="hidden rounded-md p-3.5 bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-center gap-3">
+          <svg class="animate-spin h-5 w-5 text-blue-600 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+          <div>
+            <div id="status-title" class="font-bold">Đang đọc dữ liệu từ PDF...</div>
+            <div id="status-desc" class="text-blue-700 mt-0.5">Vui lòng chờ trong giây lát để AI nhận diện cấu trúc bài đọc, câu hỏi và đáp án.</div>
+          </div>
+        </div>
+
+        <!-- Error Box -->
+        <div id="extraction-error" class="hidden rounded-md p-3 bg-red-50 border border-red-200 text-red-800 text-xs"></div>
+
+        <!-- Quick Sample Loader -->
+        <div class="pt-2 border-t border-gray-200 flex items-center justify-between">
+          <span class="text-xs text-gray-600">Hoặc dùng bài mẫu có sẵn trong hệ thống:</span>
+          <button onclick="loadSampleTest(); closePdfModal();" class="text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline">
+            Tải lại bài mẫu: The Role of Mothers in the Origins of Music (Q14-26)
+          </button>
+        </div>
+      </div>
+
+      <!-- Modal Footer -->
+      <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 flex justify-end gap-2">
+        <button onclick="closePdfModal()" class="px-4 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-100 text-xs font-semibold text-gray-700">
+          Đóng
+        </button>
+        <button id="btn-process-pdf" onclick="processUploadedPdfs()" disabled class="px-4 py-1.5 rounded bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-xs font-semibold text-white shadow-sm">
+          Quét & Tạo Giao Diện Thi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: SCORE & DETAILED RESULTS -->
+  <div id="result-modal" class="fixed inset-0 bg-black/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-lg shadow-2xl border border-gray-200 w-full max-w-xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-5 py-4 bg-[#1a1a1a] text-white flex items-center justify-between">
+        <div>
+          <h2 class="text-base font-bold">Kết Quả Bài Làm IELTS Reading</h2>
+          <p class="text-xs text-gray-300 mt-0.5">Đối chiếu chi tiết từng câu trả lời của bạn với đáp án chuẩn</p>
+        </div>
+        <button onclick="closeResultModal()" class="text-gray-300 hover:text-white p-1">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- Score Cards -->
+        <div class="grid grid-cols-3 gap-3 text-center">
+          <div class="p-3 rounded-lg bg-gray-50 border border-gray-200">
+            <div class="text-xs text-gray-500 font-medium">Số câu đúng</div>
+            <div id="res-score" class="text-2xl font-extrabold text-gray-900 mt-1">0 / 13</div>
+          </div>
+          <div class="p-3 rounded-lg bg-blue-50 border border-blue-200">
+            <div class="text-xs text-blue-700 font-medium">Tỷ lệ chính xác</div>
+            <div id="res-percent" class="text-2xl font-extrabold text-blue-800 mt-1">0%</div>
+          </div>
+          <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+            <div class="text-xs text-emerald-700 font-medium">Band tham khảo</div>
+            <div id="res-band" class="text-2xl font-extrabold text-emerald-800 mt-1">0.0</div>
+          </div>
+        </div>
+
+        <!-- Detailed Breakdown Table -->
+        <div class="border border-gray-200 rounded-md overflow-hidden">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-gray-100 border-b border-gray-200 text-gray-700">
+                <th class="py-2 px-3 font-bold w-16">Câu</th>
+                <th class="py-2 px-3 font-bold">Đáp án của bạn</th>
+                <th class="py-2 px-3 font-bold">Đáp án đúng</th>
+                <th class="py-2 px-3 font-bold text-center w-20">Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody id="res-table-body" class="divide-y divide-gray-200">
+              <!-- Rows injected dynamically -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 bg-gray-50 border-t border-gray-200 flex justify-between items-center">
+        <button onclick="resetTestAnswers()" class="px-3.5 py-1.5 rounded border border-gray-300 bg-white hover:bg-gray-100 text-xs font-semibold text-gray-700">
+          Làm lại từ đầu
+        </button>
+        <button onclick="closeResultModal()" class="px-4 py-1.5 rounded bg-[#1a1a1a] hover:bg-[#333] text-xs font-semibold text-white">
+          Xem lại trên đề thi
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Message Box (Replaces alert) -->
+  <div id="toast-box" class="fixed top-4 right-4 z-[9999] hidden bg-gray-900 text-white text-xs font-medium px-4 py-2.5 rounded shadow-lg transition-opacity"></div>
+
+  <script>
+    // =========================================================================
+    // 1. SAMPLE DATA (EXACT MATCH WITH ATTACHED SCREENSHOT: Q14-26)
+    // =========================================================================
+    const SAMPLE_EXAM_DATA = {
+      partTitle: "Part 2",
+      instruction: "Read the text and answer questions 14-26",
+      passageTitle: "The Role of Mothers in the Origins of Music",
+      passageSubtitle: "A leading researcher has proposed that the key to understanding the origin of music is in the playful language used between mother and child.",
+      paragraphs: [
+        {
+          label: "A",
+          text: "In a recent lecture Richard Parncutt, a professor of systematic musicology at the University of Graz, Austria, discussed the idea that music originated from 'motherese', the playful voices mothers adopt when speaking to infants and toddlers. As the theory goes, increased human brain sizes caused by evolutionary changes occurring between one and two million years ago resulted in earlier births, more fragile infants and a critical need for stronger relationships between mothers and their newborns. According to Parncutt, 'motherese' arose as a way to strengthen this maternal bond and to help infants survive. 'If babies were born earlier, it is clear they would need better care in order to survive ... this would involve the baby communicating its state and needs more clearly to the mother,' he says. Parncutt adds that this makes it very likely that motherese evolved as an evolutionary adaptation, and that there is a large amount of modern empirical evidence for the musical nature of motherese."
+        },
+        {
+          label: "B",
+          text: "Although it might appear amusing or even nonsensical on the surface, 'motherese' is actually a sophisticated form of communication. It contains structural musical elements such as rhythm and melody, and codes that babies and mothers understand. It also contains cross-cultural similarities with regard to the physical gestures and movements it incorporates, an important consideration when examining the origin of music. 'The sonic-gestural vocabulary tells both mother and infant about the current physical and emotional state of the other, and their immediate behavioral intentions,' says Parncutt. 'And it does so without relying on semantic meanings, which infants are not yet able to understand.'"
+        },
+        {
+          label: "C",
+          text: "Interestingly, Parncutt notes that the emotional responses adults have to music today closely mirror the feelings associated with early mother-infant interactions. When mothers soothe a crying baby with a gentle lullaby or excite a toddler with a rhythmic chant, they are using pitch, tempo, and timbre to regulate the child's arousal levels. Throughout human history, these fundamental vocal patterns were gradually abstracted and elaborated into complex musical traditions, rituals, and collective performances that bind larger social groups together."
+        },
+        {
+          label: "D",
+          text: "Not everyone in the academic community fully endorses the motherese hypothesis, however. Gary McPherson, a music education researcher at the University of Melbourne, suggests that while mother-infant vocalizations are undoubtedly musical, attempting to pinpoint a single evolutionary origin for music is largely speculative. He argues that music likely emerged from a combination of social bonding, coordinated group labor—where rhythmic chants helped people endure repetitive, monotonous tasks—and early forms of emotional expression rather than exclusively from maternal care."
+        },
+        {
+          label: "E",
+          text: "Meanwhile, developmental psychologist Sandra Trehub at the University of Toronto has conducted extensive empirical studies demonstrating that infants possess remarkable perceptual abilities for musical pitch and rhythm long before they acquire language. Her experiments show that babies prefer infant-directed singing over infant-directed speech, remaining calmer and more attentive when sung to. Trehub emphasizes that examining these cross-cultural caregiver-infant behaviors provides crucial insights into why musicality is a universal human trait."
+        },
+        {
+          label: "F",
+          text: "Another perspective comes from cognitive scientist Neil McLachlan, who points out a significant limitation in the motherese theory. Because motherese is strictly vocal, it accounts well for the emergence of singing and melodic expression, yet it offers little explanation for the invention of percussive and melodic musical instruments. Archaeological findings of bone flutes dating back tens of thousands of years indicate that early humans actively engineered tools to produce sound, suggesting that technological and acoustic experimentation also played a major role in musical evolution."
+        },
+        {
+          label: "G",
+          text: "Despite these ongoing debates, researchers agree that studying the intersection of biology, psychology, and culture has transformed our understanding of human musicality. By systematically comparing different theories on how music first arose, scholars have gained a far deeper appreciation of how deeply ingrained musical communication is in human development, from the very first moments of life."
+        }
+      ],
+      questionGroups: [
+        {
+          type: "matrix",
+          title: "Questions 14-18",
+          instruction: "Reading Passage 2 has seven paragraphs, <b>A–G</b>.<br>Which paragraph contains the following information?<br><i>Choose the correct letter, <b>A–G</b>, in boxes 14–18.</i>",
+          columns: ["A", "B", "C", "D", "E", "F", "G"],
+          questions: [
+            { id: 14, prompt: "reference to the physical actions that accompany motherese", answer: "B" },
+            { id: 15, prompt: "a mention of archaeological evidence for early non-vocal music", answer: "F" },
+            { id: 16, prompt: "an example of how adults use music to influence a baby's mood", answer: "C" },
+            { id: 17, prompt: "evidence from experiments showing babies' preference for singing over talking", answer: "E" },
+            { id: 18, prompt: "an explanation of the origins of motherese.", answer: "A" }
+          ]
+        },
+        {
+          type: "drag_drop",
+          title: "Questions 19-23",
+          instruction: "Look at the following statements (Questions <b>19-23</b>) and the list of researchers below.<br>Match each statement with the correct researcher, <b>A, B, C,</b> or <b>D</b>.<br><b><i>NB You may use any letter more than once.</i></b>",
+          options: [
+            "Richard Parncutt",
+            "Gary McPherson",
+            "Sandra Trehub",
+            "Neil McLachlan"
+          ],
+          questions: [
+            { id: 19, prompt: "Theories about how music first began are just guesswork.", answer: "Gary McPherson" },
+            { id: 20, prompt: "Music can help people cope with boredom in their jobs.", answer: "Gary McPherson" },
+            { id: 21, prompt: "An analysis of the various accounts for the origin of music has greatly enriched understanding.", answer: "Richard Parncutt" },
+            { id: 22, prompt: "Motherese reinforces the connection between a mother and her baby.", answer: "Richard Parncutt" },
+            { id: 23, prompt: "The motherese theory fails to explain the beginnings of music that is not produced by the voice.", answer: "Neil McLachlan" }
+          ]
+        },
+        {
+          type: "fill_blank",
+          title: "Questions 24-26",
+          instruction: "Complete the summary below.<br>Choose <b>ONE WORD ONLY</b> from the passage for each answer.",
+          questions: [
+            {
+              id: 24,
+              prefix: "According to Richard Parncutt, evolutionary growth in human",
+              suffix: "led to babies being born at an earlier stage of development.",
+              answer: "brain"
+            },
+            {
+              id: 25,
+              prefix: "Although motherese does not convey",
+              suffix: "meanings, it allows mothers and infants to understand each other's emotional states.",
+              answer: "semantic"
+            },
+            {
+              id: 26,
+              prefix: "Ancient",
+              suffix: "made from bone demonstrate that early humans created instruments to make music.",
+              answer: "flutes"
+            }
+          ]
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    let currentExam = null;
+    let userAnswers = {};      // { [questionId]: string }
+    let activeQuestionId = 14;
+    let selectedPillOption = null; // For click-to-fill interaction
+    let isSubmitted = false;
+    let uploadedPdfFiles = [];
+
+    // Timer state
+    let remainingSeconds = 20 * 60;
+    let timerInterval = null;
+    let isTimerPaused = false;
+
+    // =========================================================================
+    // 3. INITIALIZATION & RENDERING
+    // =========================================================================
+    window.onload = function () {
+      loadSampleTest();
+      initSplitResizer();
+      initSmartHighlight();
+      startTimer();
+    };
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(box._timeout);
+      box._timeout = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3200);
+    }
+
+    function loadSampleTest() {
+      renderExam(JSON.parse(JSON.stringify(SAMPLE_EXAM_DATA)));
+    }
+
+    function renderExam(examData) {
+      currentExam = examData;
+      userAnswers = {};
+      isSubmitted = false;
+      selectedPillOption = null;
+
+      // Header & Footer labels
+      document.getElementById('part-title').textContent = examData.partTitle || "Part 2";
+      document.getElementById('part-instruction').textContent = examData.instruction || "Read the text and answer the questions";
+      document.getElementById('footer-part-label').textContent = examData.partTitle || "Part 2";
+
+      // 1. Render Left Pane (Reading Passage)
+      const passageEl = document.getElementById('passage-container');
+      let passageHTML = '';
+      if (examData.passageTitle) {
+        passageHTML += `<h1 class="text-center font-bold text-[16.5px] text-[#111] mb-2">${escapeHtml(examData.passageTitle)}</h1>`;
+      }
+      if (examData.passageSubtitle) {
+        passageHTML += `<p class="text-center italic text-[14.5px] text-[#222] mb-5 leading-relaxed">${escapeHtml(examData.passageSubtitle)}</p>`;
+      }
+
+      (examData.paragraphs || []).forEach(p => {
+        const labelHtml = p.label ? `<span class="font-bold text-[16px] mr-1.5">${escapeHtml(p.label)}.</span>` : '';
+        passageHTML += `<p class="mb-4 text-justify">${labelHtml}${escapeHtml(p.text)}</p>`;
+      });
+      passageEl.innerHTML = passageHTML;
+
+      // 2. Render Right Pane (Question Groups)
+      const qContainer = document.getElementById('questions-container');
+      qContainer.innerHTML = '';
+
+      const allQuestionIds = [];
+
+      (examData.questionGroups || []).forEach((group, gIdx) => {
+        const groupWrapper = document.createElement('div');
+        groupWrapper.className = 'pb-4';
+
+        // Group Header & Instructions
+        let headerHtml = '';
+        if (group.title) {
+          headerHtml += `<h3 class="font-bold text-[15px] text-[#111] mb-1.5">${escapeHtml(group.title)}</h3>`;
+        }
+        if (group.instruction) {
+          headerHtml += `<div class="text-[13.5px] leading-relaxed text-[#222] mb-3">${group.instruction}</div>`;
+        }
+        groupWrapper.innerHTML = headerHtml;
+
+        // Render based on question group type
+        if (group.type === 'matrix') {
+          const cols = group.columns || ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+          const tableWrap = document.createElement('div');
+          tableWrap.className = 'border border-[#444] bg-white overflow-x-auto';
+
+          let tableHtml = `<table class="w-full border-collapse text-[13.5px]">`;
+          // Column Header Row
+          tableHtml += `<thead><tr class="border-b border-[#888] bg-[#f9f9f9]">
+            <th class="py-2 px-3 text-left font-normal"></th>
+            ${cols.map(c => `<th class="py-2 px-2.5 text-center font-bold border-l border-[#888] w-[36px]">${escapeHtml(c)}</th>`).join('')}
+          </tr></thead><tbody>`;
+
+          group.questions.forEach(q => {
+            allQuestionIds.push(q.id);
+            tableHtml += `
+              <tr id="q-row-${q.id}" class="border-b last:border-b-0 border-[#dcdcdc] hover:bg-gray-50/70 transition-colors">
+                <td class="py-3 px-3 align-middle">
+                  <div class="flex items-start gap-3">
+                    <span class="font-bold text-[#111] min-w-[22px]">${q.id}</span>
+                    <span class="leading-snug text-[#1a1a1a]">${escapeHtml(q.prompt)}</span>
+                  </div>
+                  <div id="feedback-${q.id}" class="hidden mt-1.5 ml-8 text-xs font-semibold"></div>
+                </td>
+                ${cols.map(col => `
+                  <td class="py-2.5 px-2 text-center border-l border-[#888] align-middle">
+                    <input type="radio" name="q_${q.id}" value="${escapeHtml(col)}" class="cdi-radio"
+                      onchange="handleAnswerChange(${q.id}, '${escapeAttr(col)}')" />
+                  </td>
+                `).join('')}
+              </tr>
+            `;
+          });
+
+          tableHtml += `</tbody></table>`;
+          tableWrap.innerHTML = tableHtml;
+          groupWrapper.appendChild(tableWrap);
+
+        } else if (group.type === 'drag_drop') {
+          const listWrap = document.createElement('div');
+          listWrap.className = 'space-y-3.5 mt-2';
+
+          group.questions.forEach(q => {
+            allQuestionIds.push(q.id);
+            const row = document.createElement('div');
+            row.id = `q-row-${q.id}`;
+            row.className = 'flex flex-wrap items-center justify-between gap-3 py-1 rounded transition-colors';
+            row.innerHTML = `
+              <div class="flex-1 min-w-[220px] text-[13.8px] leading-snug text-[#1a1a1a]">
+                ${escapeHtml(q.prompt)}
+                <div id="feedback-${q.id}" class="hidden mt-1 text-xs font-semibold"></div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <div id="slot-${q.id}"
+                     class="dnd-slot"
+                     data-qid="${q.id}"
+                     onclick="handleSlotClick(${q.id})"
+                     ondragover="handleDragOver(event)"
+                     ondragleave="handleDragLeave(event)"
+                     ondrop="handleDrop(event, ${q.id})">
+                  <span class="font-bold text-[#111]">${q.id}</span>
+                </div>
+                <button id="clear-slot-${q.id}" onclick="clearSlot(${q.id})" class="hidden text-gray-400 hover:text-red-600 p-1" title="Xóa lựa chọn">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                  </svg>
+                </button>
+              </div>
+            `;
+            listWrap.appendChild(row);
+          });
+
+          groupWrapper.appendChild(listWrap);
+
+          // List of options box (matching screenshot bottom-right)
+          const optionsArea = document.createElement('div');
+          optionsArea.className = 'mt-5 pt-3';
+          optionsArea.innerHTML = `
+            <div class="font-bold text-[13.5px] text-[#111] mb-1">List of options</div>
+            <div class="text-[12px] text-[#666] mb-2.5 flex items-center gap-1">
+              <span>💡 Kéo đáp án thả vào ô trống, hoặc bấm chọn đáp án rồi bấm vào ô trống để điền.</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2" id="options-bank-${gIdx}">
+              ${(group.options || []).map((opt, oIdx) => `
+                <div class="option-pill"
+                     draggable="true"
+                     data-option="${escapeAttr(opt)}"
+                     ondragstart="handleDragStart(event, '${escapeAttr(opt)}')"
+                     onclick="handleOptionPillClick(this, '${escapeAttr(opt)}')">
+                  ${escapeHtml(opt)}
+                </div>
+              `).join('')}
+              <button onclick="clearSelectedPill()" class="p-1.5 border border-[#ccc] rounded bg-white hover:bg-gray-100 text-gray-600" title="Bỏ chọn thẻ hiện tại">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                </svg>
+              </button>
+            </div>
+          `;
+          groupWrapper.appendChild(optionsArea);
+
+        } else if (group.type === 'fill_blank') {
+          const fillWrap = document.createElement('div');
+          fillWrap.className = 'space-y-3 mt-2 bg-[#fafafa] border border-[#e2e2e2] rounded p-4';
+
+          group.questions.forEach(q => {
+            allQuestionIds.push(q.id);
+            const row = document.createElement('div');
+            row.id = `q-row-${q.id}`;
+            row.className = 'leading-[2.1] text-[13.8px] text-[#1a1a1a]';
+            row.innerHTML = `
+              <span>${escapeHtml(q.prefix || '')}</span>
+              <span class="inline-flex items-center mx-1 align-middle">
+                <input type="text"
+                       id="input-${q.id}"
+                       placeholder="${q.id}"
+                       oninput="handleAnswerChange(${q.id}, this.value)"
+                       onfocus="setActiveQuestion(${q.id})"
+                       class="w-[145px] h-[28px] px-2 text-center font-semibold text-[13.5px] border border-[#999] rounded-[3px] bg-white focus:outline-none focus:border-[#0066cc] focus:ring-1 focus:ring-[#0066cc] placeholder:font-bold placeholder:text-[#111]" />
+              </span>
+              <span>${escapeHtml(q.suffix || '')}</span>
+              <span id="feedback-${q.id}" class="hidden ml-2 text-xs font-semibold"></span>
+            `;
+            fillWrap.appendChild(row);
+          });
+          groupWrapper.appendChild(fillWrap);
+
+        } else if (group.type === 'multiple_choice') {
+          const mcqWrap = document.createElement('div');
+          mcqWrap.className = 'space-y-4 mt-2';
+
+          group.questions.forEach(q => {
+            allQuestionIds.push(q.id);
+            const qBox = document.createElement('div');
+            qBox.id = `q-row-${q.id}`;
+            qBox.className = 'p-3 border border-[#e0e0e0] rounded bg-white';
+            qBox.innerHTML = `
+              <div class="font-bold text-[13.8px] mb-2">
+                <span class="mr-2">${q.id}</span>${escapeHtml(q.prompt)}
+              </div>
+              <div class="space-y-1.5 pl-5">
+                ${(q.choices || []).map(choice => `
+                  <label class="flex items-center gap-2.5 cursor-pointer text-[13.5px] py-0.5">
+                    <input type="radio" name="q_${q.id}" value="${escapeAttr(choice.key || choice)}" class="cdi-radio"
+                           onchange="handleAnswerChange(${q.id}, '${escapeAttr(choice.key || choice)}')" />
+                    <span>${escapeHtml(choice.label || choice)}</span>
+                  </label>
+                `).join('')}
+              </div>
+              <div id="feedback-${q.id}" class="hidden mt-2 pl-5 text-xs font-semibold"></div>
+            `;
+            mcqWrap.appendChild(qBox);
+          });
+          groupWrapper.appendChild(mcqWrap);
+        }
+
+        qContainer.appendChild(groupWrapper);
+      });
+
+      // 3. Render Bottom Question Navigation Tabs
+      renderBottomNav(allQuestionIds);
+      if (allQuestionIds.length > 0) {
+        setActiveQuestion(allQuestionIds[0], false);
+      }
+    }
+
+    function renderBottomNav(questionIds) {
+      const navList = document.getElementById('question-nav-list');
+      navList.innerHTML = '';
+      questionIds.forEach(id => {
+        const btn = document.createElement('button');
+        btn.id = `nav-btn-${id}`;
+        btn.className = 'nav-q-btn';
+        btn.textContent = id;
+        btn.onclick = () => setActiveQuestion(id, true);
+        navList.appendChild(btn);
+      });
+    }
+
+    // =========================================================================
+    // 4. INTERACTION HANDLERS (NAVIGATION, DRAG & DROP, CLICK-TO-FILL)
+    // =========================================================================
+    function getAllQuestionIds() {
+      const ids = [];
+      (currentExam?.questionGroups || []).forEach(g => {
+        g.questions.forEach(q => ids.push(q.id));
+      });
+      return ids;
+    }
+
+    function setActiveQuestion(qId, shouldScroll = true) {
+      activeQuestionId = qId;
+      document.querySelectorAll('.nav-q-btn').forEach(btn => btn.classList.remove('current'));
+      const activeBtn = document.getElementById(`nav-btn-${qId}`);
+      if (activeBtn) {
+        activeBtn.classList.add('current');
+        activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+
+      if (shouldScroll) {
+        const row = document.getElementById(`q-row-${qId}`);
+        if (row) {
+          row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          row.classList.add('bg-blue-50/70');
+          setTimeout(() => row.classList.remove('bg-blue-50/70'), 900);
+        }
+      }
+    }
+
+    function navigateQuestion(delta) {
+      const ids = getAllQuestionIds();
+      if (!ids.length) return;
+      const idx = ids.indexOf(activeQuestionId);
+      const nextIdx = Math.max(0, Math.min(ids.length - 1, idx + delta));
+      setActiveQuestion(ids[nextIdx], true);
+    }
+
+    function handleAnswerChange(qId, value) {
+      if (isSubmitted) return;
+      const trimmed = (value || '').trim();
+      if (trimmed) {
+        userAnswers[qId] = trimmed;
+      } else {
+        delete userAnswers[qId];
+      }
+      updateNavButtonState(qId);
+      setActiveQuestion(qId, false);
+    }
+
+    function updateNavButtonState(qId) {
+      const btn = document.getElementById(`nav-btn-${qId}`);
+      if (!btn) return;
+      if (userAnswers[qId]) {
+        btn.classList.add('answered');
+      } else {
+        btn.classList.remove('answered');
+      }
+    }
+
+    // --- Drag and Drop & Click-to-Fill Logic ---
+    let draggedOptionText = null;
+
+    function handleDragStart(e, optionText) {
+      if (isSubmitted) return;
+      draggedOptionText = optionText;
+      e.dataTransfer.setData('text/plain', optionText);
+      e.dataTransfer.effectAllowed = 'copy';
+    }
+
+    function handleDragOver(e) {
+      e.preventDefault();
+      e.currentTarget.classList.add('drag-over');
+    }
+
+    function handleDragLeave(e) {
+      e.currentTarget.classList.remove('drag-over');
+    }
+
+    function handleDrop(e, qId) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('drag-over');
+      if (isSubmitted) return;
+      const optionText = e.dataTransfer.getData('text/plain') || draggedOptionText;
+      if (optionText) {
+        fillSlotWithOption(qId, optionText);
+      }
+    }
+
+    function handleOptionPillClick(pillEl, optionText) {
+      if (isSubmitted) return;
+      // Toggle selection
+      if (selectedPillOption === optionText) {
+        clearSelectedPill();
+        return;
+      }
+      clearSelectedPill();
+      selectedPillOption = optionText;
+      pillEl.classList.add('selected-pill');
+
+      // Highlight empty or target slots subtly
+      document.querySelectorAll('.dnd-slot').forEach(slot => {
+        slot.classList.add('active-target');
+      });
+    }
+
+    function clearSelectedPill() {
+      selectedPillOption = null;
+      document.querySelectorAll('.option-pill').forEach(p => p.classList.remove('selected-pill'));
+      document.querySelectorAll('.dnd-slot').forEach(s => s.classList.remove('active-target'));
+    }
+
+    function handleSlotClick(qId) {
+      if (isSubmitted) return;
+      setActiveQuestion(qId, false);
+      if (selectedPillOption) {
+        fillSlotWithOption(qId, selectedPillOption);
+        clearSelectedPill();
+      } else if (userAnswers[qId]) {
+        // Clicking a filled slot without a selected pill clears it for quick re-selection
+        clearSlot(qId);
+      }
+    }
+
+    function fillSlotWithOption(qId, optionText) {
+      const slot = document.getElementById(`slot-${qId}`);
+      const clearBtn = document.getElementById(`clear-slot-${qId}`);
+      if (!slot) return;
+
+      slot.innerHTML = `<span>${escapeHtml(optionText)}</span>`;
+      slot.classList.add('filled');
+      if (clearBtn) clearBtn.classList.remove('hidden');
+
+      handleAnswerChange(qId, optionText);
+    }
+
+    function clearSlot(qId) {
+      if (isSubmitted) return;
+      const slot = document.getElementById(`slot-${qId}`);
+      const clearBtn = document.getElementById(`clear-slot-${qId}`);
+      if (!slot) return;
+
+      slot.innerHTML = `<span class="font-bold text-[#111]">${qId}</span>`;
+      slot.classList.remove('filled');
+      if (clearBtn) clearBtn.classList.add('hidden');
+
+      handleAnswerChange(qId, '');
+    }
+
+    // =========================================================================
+    // 5. SMART SNAP-TO-WORD HIGHLIGHTING SYSTEM
+    // =========================================================================
+    function initSmartHighlight() {
+      const passagePane = document.getElementById('left-pane');
+      const popover = document.getElementById('highlight-popover');
+
+      passagePane.addEventListener('mouseup', () => {
+        setTimeout(() => {
+          const selection = window.getSelection();
+          if (!selection || selection.isCollapsed || selection.toString().trim().length === 0) {
+            popover.style.display = 'none';
+            return;
+          }
+
+          // Ensure selection is inside passage-container
+          const passageContainer = document.getElementById('passage-container');
+          if (!passageContainer.contains(selection.anchorNode) || !passageContainer.contains(selection.focusNode)) {
+            popover.style.display = 'none';
+            return;
+          }
+
+          // Expand selection to whole words automatically (Snap-to-word)
+          snapSelectionToWordBoundaries(selection);
+
+          const range = selection.getRangeAt(0);
+          const rect = range.getBoundingClientRect();
+          if (rect.width > 0) {
+            popover.style.display = 'flex';
+            const popWidth = popover.offsetWidth || 120;
+            popover.style.left = `${Math.max(10, rect.left + rect.width / 2 - popWidth / 2)}px`;
+            popover.style.top = `${Math.max(10, rect.top - 40)}px`;
+          }
+        }, 10);
+      });
+
+      // Hide popover when clicking elsewhere
+      document.addEventListener('mousedown', (e) => {
+        if (!popover.contains(e.target)) {
+          popover.style.display = 'none';
+        }
+      });
+
+      // Allow clicking on an existing highlight mark to remove it
+      passagePane.addEventListener('click', (e) => {
+        if (e.target.tagName === 'MARK' && e.target.classList.contains('ielts-highlight')) {
+          const sel = window.getSelection();
+          if (sel && sel.toString().trim().length > 0) return; // User was dragging to select
+          unwrapMark(e.target);
+          showToast('Đã xóa highlight');
+        }
+      });
+    }
+
+    function snapSelectionToWordBoundaries(selection) {
+      if (!selection.rangeCount) return;
+      const range = selection.getRangeAt(0);
+      const isWordChar = (ch) => /[a-zA-Z0-9\u00C0-\u024F'-]/.test(ch);
+
+      // Expand start backwards to beginning of word
+      if (range.startContainer.nodeType === Node.TEXT_NODE) {
+        const text = range.startContainer.textContent;
+        let start = range.startOffset;
+        while (start > 0 && isWordChar(text[start - 1])) {
+          start--;
+        }
+        range.setStart(range.startContainer, start);
+      }
+
+      // Expand end forwards to end of word
+      if (range.endContainer.nodeType === Node.TEXT_NODE) {
+        const text = range.endContainer.textContent;
+        let end = range.endOffset;
+        while (end < text.length && isWordChar(text[end])) {
+          end++;
+        }
+        range.setEnd(range.endContainer, end);
+      }
+
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+
+    function applySmartHighlight(e) {
+      e.preventDefault();
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed) return;
+
+      snapSelectionToWordBoundaries(selection);
+      const range = selection.getRangeAt(0);
+
+      // Wrap text nodes inside range cleanly without breaking paragraph DOM structure
+      const passageContainer = document.getElementById('passage-container');
+      const walker = document.createTreeWalker(
+        range.commonAncestorContainer,
+        NodeFilter.SHOW_TEXT,
+        {
+          acceptNode: function (node) {
+            if (!passageContainer.contains(node)) return NodeFilter.FILTER_REJECT;
+            if (!node.textContent.trim()) return NodeFilter.FILTER_REJECT;
+            if (range.intersectsNode(node)) return NodeFilter.FILTER_ACCEPT;
+            return NodeFilter.FILTER_REJECT;
+          }
+        }
+      );
+
+      const textNodes = [];
+      let currentNode;
+      while ((currentNode = walker.nextNode())) {
+        textNodes.push(currentNode);
+      }
+
+      // Fallback if commonAncestorContainer itself is a single TEXT_NODE
+      if (range.commonAncestorContainer.nodeType === Node.TEXT_NODE) {
+        textNodes.push(range.commonAncestorContainer);
+      }
+
+      textNodes.forEach(node => {
+        // Skip if already inside a highlight mark
+        if (node.parentElement && node.parentElement.classList.contains('ielts-highlight')) return;
+
+        let startOffset = (node === range.startContainer) ? range.startOffset : 0;
+        let endOffset = (node === range.endContainer) ? range.endOffset : node.textContent.length;
+
+        if (startOffset >= endOffset) return;
+
+        const targetTextNode = node.splitText(startOffset);
+        targetTextNode.splitText(endOffset - startOffset);
+
+        const mark = document.createElement('mark');
+        mark.className = 'ielts-highlight';
+        mark.title = 'Click to remove highlight';
+        targetTextNode.parentNode.insertBefore(mark, targetTextNode);
+        mark.appendChild(targetTextNode);
+      });
+
+      selection.removeAllRanges();
+      document.getElementById('highlight-popover').style.display = 'none';
+    }
+
+    function removeHighlightAtSelection(e) {
+      e.preventDefault();
+      const selection = window.getSelection();
+      if (!selection || selection.isCollapsed) return;
+      const range = selection.getRangeAt(0);
+      const marks = document.querySelectorAll('#passage-container mark.ielts-highlight');
+      marks.forEach(m => {
+        if (range.intersectsNode(m)) {
+          unwrapMark(m);
+        }
+      });
+      selection.removeAllRanges();
+      document.getElementById('highlight-popover').style.display = 'none';
+    }
+
+    function unwrapMark(markEl) {
+      const parent = markEl.parentNode;
+      while (markEl.firstChild) {
+        parent.insertBefore(markEl.firstChild, markEl);
+      }
+      parent.removeChild(markEl);
+      parent.normalize();
+    }
+
+    function clearAllHighlights() {
+      document.querySelectorAll('#passage-container mark.ielts-highlight').forEach(unwrapMark);
+      showToast('Đã xóa toàn bộ highlight');
+    }
+
+    // =========================================================================
+    // 6. SPLIT-PANE RESIZER (MOUSE & TOUCH SUPPORT)
+    // =========================================================================
+    function initSplitResizer() {
+      const resizer = document.getElementById('resizer');
+      const leftPane = document.getElementById('left-pane');
+      const rightPane = document.getElementById('right-pane');
+      const container = document.getElementById('split-container');
+
+      let isDragging = false;
+
+      const startDrag = (e) => {
+        isDragging = true;
+        document.body.style.cursor = 'col-resize';
+      };
+
+      const onDrag = (clientX) => {
+        if (!isDragging) return;
+        const rect = container.getBoundingClientRect();
+        const offsetX = clientX - rect.left;
+        const minWidth = 260;
+        const maxWidth = rect.width - 280;
+        const clampedX = Math.max(minWidth, Math.min(maxWidth, offsetX));
+        const leftPercent = (clampedX / rect.width) * 100;
+        leftPane.style.width = `${leftPercent}%`;
+        rightPane.style.width = `${100 - leftPercent}%`;
+      };
+
+      const stopDrag = () => {
+        if (isDragging) {
+          isDragging = false;
+          document.body.style.cursor = '';
+        }
+      };
+
+      resizer.addEventListener('mousedown', startDrag);
+      window.addEventListener('mousemove', (e) => onDrag(e.clientX));
+      window.addEventListener('mouseup', stopDrag);
+
+      resizer.addEventListener('touchstart', startDrag, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) onDrag(e.touches[0].clientX);
+      }, { passive: true });
+      window.addEventListener('touchend', stopDrag);
+    }
+
+    // =========================================================================
+    // 7. TIMER LOGIC
+    // =========================================================================
+    function startTimer() {
+      clearInterval(timerInterval);
+      timerInterval = setInterval(() => {
+        if (isTimerPaused || isSubmitted) return;
+        if (remainingSeconds <= 0) {
+          clearInterval(timerInterval);
+          submitTest();
+          return;
+        }
+        remainingSeconds--;
+        updateTimerUI();
+      }, 1000);
+    }
+
+    function updateTimerUI() {
+      const mins = Math.floor(remainingSeconds / 60);
+      const secs = remainingSeconds % 60;
+      const el = document.getElementById('timer-display');
+      el.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      if (remainingSeconds < 180) {
+        el.classList.add('text-red-600');
+      } else {
+        el.classList.remove('text-red-600');
+      }
+    }
+
+    document.getElementById('timer-toggle').addEventListener('click', function () {
+      isTimerPaused = !isTimerPaused;
+      this.textContent = isTimerPaused ? 'Resume' : 'Pause';
+    });
+
+    // =========================================================================
+    // 8. PDF EXTRACTION & GEMINI AI STRUCTURED PARSING
+    // =========================================================================
+    function openPdfModal() {
+      const modal = document.getElementById('pdf-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePdfModal() {
+      const modal = document.getElementById('pdf-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handlePdfFilesSelected(e) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      uploadedPdfFiles = files;
+
+      const listDiv = document.getElementById('selected-files-list');
+      const badgesDiv = document.getElementById('files-badges');
+      listDiv.classList.remove('hidden');
+      badgesDiv.innerHTML = files.map(f => `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-gray-100 border border-gray-300 text-xs font-medium text-gray-800">
+          📄 ${escapeHtml(f.name)}
+        </span>
+      `).join('');
+
+      document.getElementById('btn-process-pdf').disabled = false;
+      document.getElementById('extraction-error').classList.add('hidden');
+    }
+
+    async function extractTextFromPdfFile(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = `\n--- FILE: ${file.name} ---\n`;
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+        const strings = content.items.map(item => item.str);
+        fullText += `\n[Page ${pageNum}]\n` + strings.join(' ');
+      }
+      return fullText;
+    }
+
+    async function processUploadedPdfs() {
+      if (!uploadedPdfFiles.length) return;
+
+      const statusBox = document.getElementById('extraction-status');
+      const statusTitle = document.getElementById('status-title');
+      const statusDesc = document.getElementById('status-desc');
+      const errBox = document.getElementById('extraction-error');
+      const btnProcess = document.getElementById('btn-process-pdf');
+
+      statusBox.classList.remove('hidden');
+      errBox.classList.add('hidden');
+      btnProcess.disabled = true;
+
+      try {
+        statusTitle.textContent = 'Bước 1/2: Đang trích xuất văn bản từ PDF...';
+        statusDesc.textContent = `Đang đọc ${uploadedPdfFiles.length} file PDF bằng PDF.js...`;
+
+        let combinedRawText = '';
+        for (const file of uploadedPdfFiles) {
+          const text = await extractTextFromPdfFile(file);
+          combinedRawText += text + '\n';
+        }
+
+        if (!combinedRawText.trim()) {
+          throw new Error('Không trích xuất được văn bản từ file PDF (có thể file chỉ chứa ảnh scan).');
+        }
+
+        statusTitle.textContent = 'Bước 2/2: AI đang phân tích bài đọc, câu hỏi & đáp án...';
+        statusDesc.textContent = 'Tự động nhận diện đoạn văn (A, B, C...), dạng câu hỏi và bảng đáp án chuẩn...';
+
+        const parsedExam = await parseExamWithGemini(combinedRawText);
+
+        // Reset timer & render extracted exam
+        remainingSeconds = 20 * 60;
+        isTimerPaused = false;
+        document.getElementById('timer-toggle').textContent = 'Pause';
+        updateTimerUI();
+
+        renderExam(parsedExam);
+        closePdfModal();
+        showToast('Đã tạo giao diện bài thi từ PDF thành công!');
+      } catch (err) {
+        errBox.textContent = `Lỗi xử lý PDF: ${err.message || 'Không thể phân tích nội dung file.'}`;
+        errBox.classList.remove('hidden');
+      } finally {
+        statusBox.classList.add('hidden');
+        btnProcess.disabled = false;
+      }
+    }
+
+    async function parseExamWithGemini(rawPdfText) {
+      const apiKey = "";
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+      const systemPrompt = `You are an expert IELTS Reading exam parser. Analyze the raw text extracted from one or more PDF files (which include a reading passage, questions, and an answer key).
+Extract and structure the data strictly into the requested JSON schema so it can be rendered in a Computer-Delivered IELTS Reading interface:
+1. Identify "partTitle" (e.g. "Part 1", "Part 2", or "Part 3") and "instruction" (e.g. "Read the text and answer questions 14-26").
+2. Extract the reading passage: "passageTitle", optional "passageSubtitle", and an array of "paragraphs" where each paragraph has a "label" (e.g., "A", "B", "C"... or "" if unlabeled) and the full "text".
+3. Group the questions into "questionGroups" based on their format:
+   - "matrix": For matching headings, matching paragraph information (which paragraph A-G contains...), or matching features where options are short letters (A, B, C, D, E, F, G...). Provide "columns" array and each question with "id" (integer), "prompt", and "answer" (the exact column letter).
+   - "drag_drop": For matching statements with a list of names/options/endings (where the user drags an option box into a numbered slot, e.g., researchers, theories, sentence endings). Provide "options" (the list of option strings) and each question with "id", "prompt", and "answer" (must match one of the strings in "options").
+   - "fill_blank": For summary completion, sentence completion, note completion, or short answer questions. Provide "prefix" (text before blank), "suffix" (text after blank), and "answer".
+   - "multiple_choice": For standard A/B/C/D multiple choice or TRUE/FALSE/NOT GIVEN or YES/NO/NOT GIVEN questions. Provide "choices" as array of objects { "key": "A", "label": "A. ..." } (or { "key": "TRUE", "label": "TRUE" }, etc.) and "answer" matching the "key".
+4. Match every question ID with its correct answer from the Answer Key section of the PDF.`;
+
+      const payload = {
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: `Extract the IELTS Reading passage, questions, and answer key from this PDF text:\n\n${rawPdfText.slice(0, 65000)}` }]
+          }
+        ],
+        systemInstruction: {
+          parts: [{ text: systemPrompt }]
+        },
+        generationConfig: {
+          responseMimeType: "application/json",
+          responseSchema: {
+            type: "OBJECT",
+            properties: {
+              partTitle: { type: "STRING" },
+              instruction: { type: "STRING" },
+              passageTitle: { type: "STRING" },
+              passageSubtitle: { type: "STRING" },
+              paragraphs: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    label: { type: "STRING" },
+                    text: { type: "STRING" }
+                  },
+                  required: ["text"]
+                }
+              },
+              questionGroups: {
+                type: "ARRAY",
+                items: {
+                  type: "OBJECT",
+                  properties: {
+                    type: { type: "STRING", enum: ["matrix", "drag_drop", "fill_blank", "multiple_choice"] },
+                    title: { type: "STRING" },
+                    instruction: { type: "STRING" },
+                    columns: { type: "ARRAY", items: { type: "STRING" } },
+                    options: { type: "ARRAY", items: { type: "STRING" } },
+                    questions: {
+                      type: "ARRAY",
+                      items: {
+                        type: "OBJECT",
+                        properties: {
+                          id: { type: "INTEGER" },
+                          prompt: { type: "STRING" },
+                          prefix: { type: "STRING" },
+                          suffix: { type: "STRING" },
+                          choices: {
+                            type: "ARRAY",
+                            items: {
+                              type: "OBJECT",
+                              properties: {
+                                key: { type: "STRING" },
+                                label: { type: "STRING" }
+                              }
+                            }
+                          },
+                          answer: { type: "STRING" }
+                        },
+                        required: ["id", "answer"]
+                      }
+                    }
+                  },
+                  required: ["type", "title", "questions"]
+                }
+              }
+            },
+            required: ["passageTitle", "paragraphs", "questionGroups"]
+          }
+        }
+      };
+
+      // Fetch with exponential backoff
+      const delays = [1000, 2000, 4000];
+      let response;
+      for (let attempt = 0; attempt <= delays.length; attempt++) {
+        response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (response.ok) break;
+        if (attempt < delays.length) {
+          await new Promise(r => setTimeout(r, delays[attempt]));
+        }
+      }
+
+      if (!response || !response.ok) {
+        throw new Error(`API phản hồi lỗi (${response ? response.status : 'Network error'}).`);
+      }
+
+      const result = await response.json();
+      const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawJson) {
+        throw new Error('Không nhận được dữ liệu cấu trúc từ AI.');
+      }
+
+      return JSON.parse(rawJson);
+    }
+
+    // =========================================================================
+    // 9. GRADING & RESULTS DISPLAY
+    // =========================================================================
+    function normalizeAnswer(str) {
+      return (str || '')
+        .toString()
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, ' ');
+    }
+
+    function isAnswerCorrect(userAns, correctAns) {
+      if (!userAns || !correctAns) return false;
+      const u = normalizeAnswer(userAns);
+      // Support multiple acceptable answers separated by "/" (e.g., "flutes / instruments")
+      const acceptable = correctAns.split('/').map(a => normalizeAnswer(a));
+      return acceptable.includes(u);
+    }
+
+    function submitTest() {
+      if (!currentExam) return;
+      isSubmitted = true;
+
+      let totalQuestions = 0;
+      let correctCount = 0;
+      const tableBody = document.getElementById('res-table-body');
+      tableBody.innerHTML = '';
+
+      currentExam.questionGroups.forEach(group => {
+        group.questions.forEach(q => {
+          totalQuestions++;
+          const uAns = userAnswers[q.id] || '';
+          const cAns = q.answer || '';
+          const correct = isAnswerCorrect(uAns, cAns);
+
+          if (correct) correctCount++;
+
+          // Colorize bottom nav button
+          const navBtn = document.getElementById(`nav-btn-${q.id}`);
+          if (navBtn) {
+            navBtn.classList.remove('current');
+            navBtn.classList.add(correct ? 'correct-ans' : 'wrong-ans');
+          }
+
+          // Show inline feedback on question row
+          const fbEl = document.getElementById(`feedback-${q.id}`);
+          if (fbEl) {
+            fbEl.classList.remove('hidden');
+            if (correct) {
+              fbEl.innerHTML = `<span class="text-green-700">✓ Chính xác (${escapeHtml(cAns)})</span>`;
+            } else {
+              fbEl.innerHTML = `<span class="text-red-600">✗ Đáp án đúng: <u>${escapeHtml(cAns)}</u></span>`;
+            }
+          }
+
+          // Highlight slot or input border
+          const slotEl = document.getElementById(`slot-${q.id}`);
+          if (slotEl) {
+            slotEl.style.borderColor = correct ? '#16a34a' : '#dc2626';
+            slotEl.style.backgroundColor = correct ? '#dcfce7' : '#fee2e2';
+          }
+          const inputEl = document.getElementById(`input-${q.id}`);
+          if (inputEl) {
+            inputEl.disabled = true;
+            inputEl.style.borderColor = correct ? '#16a34a' : '#dc2626';
+            inputEl.style.backgroundColor = correct ? '#dcfce7' : '#fee2e2';
+          }
+
+          // Append row to result modal table
+          const tr = document.createElement('tr');
+          tr.className = correct ? 'bg-green-50/40' : 'bg-red-50/40';
+          tr.innerHTML = `
+            <td class="py-2 px-3 font-bold text-gray-900">${q.id}</td>
+            <td class="py-2 px-3 font-medium ${correct ? 'text-green-800' : 'text-red-700'}">${uAns ? escapeHtml(uAns) : '<span class="italic text-gray-400">(Bỏ trống)</span>'}</td>
+            <td class="py-2 px-3 font-bold text-gray-900">${escapeHtml(cAns)}</td>
+            <td class="py-2 px-3 text-center font-bold ${correct ? 'text-green-600' : 'text-red-600'}">${correct ? 'Đúng' : 'Sai'}</td>
+          `;
+          tableBody.appendChild(tr);
+        });
+      });
+
+      // Disable radio inputs after submit
+      document.querySelectorAll('.cdi-radio').forEach(r => r.disabled = true);
+
+      // Update summary metrics
+      const ratio = totalQuestions > 0 ? (correctCount / totalQuestions) : 0;
+      const percent = Math.round(ratio * 100);
+      const estimatedBand = estimateIeltsBand(ratio);
+
+      document.getElementById('res-score').textContent = `${correctCount} / ${totalQuestions}`;
+      document.getElementById('res-percent').textContent = `${percent}%`;
+      document.getElementById('res-band').textContent = estimatedBand;
+
+      // Show Result Modal
+      const modal = document.getElementById('result-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function estimateIeltsBand(ratio) {
+      // Scaled from standard 40-question IELTS Academic Reading conversion
+      const equiv40 = Math.round(ratio * 40);
+      if (equiv40 >= 39) return '9.0';
+      if (equiv40 >= 37) return '8.5';
+      if (equiv40 >= 35) return '8.0';
+      if (equiv40 >= 33) return '7.5';
+      if (equiv40 >= 30) return '7.0';
+      if (equiv40 >= 27) return '6.5';
+      if (equiv40 >= 23) return '6.0';
+      if (equiv40 >= 19) return '5.5';
+      if (equiv40 >= 15) return '5.0';
+      if (equiv40 >= 13) return '4.5';
+      if (equiv40 >= 10) return '4.0';
+      return '3.5';
+    }
+
+    function closeResultModal() {
+      const modal = document.getElementById('result-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function resetTestAnswers() {
+      closeResultModal();
+      remainingSeconds = 20 * 60;
+      isTimerPaused = false;
+      document.getElementById('timer-toggle').textContent = 'Pause';
+      updateTimerUI();
+      renderExam(currentExam);
+      showToast('Đã làm mới bài thi');
+    }
+
+    // =========================================================================
+    // 10. SECURITY ESCAPE HELPERS
+    // =========================================================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function escapeAttr(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
